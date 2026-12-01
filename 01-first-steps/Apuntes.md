@@ -141,3 +141,7 @@ Reglas:
 - **`public/`** se copia tal cual; **`src/assets/`** se importa y se optimiza.
 - **StrictMode** ejecuta dos veces renders y efectos, y solo en desarrollo.
 - **React Compiler** hace la memoización automática, así que se usan menos `useMemo`/`useCallback`.
+
+## Testing
+### Testing library
+¿Qué es?
