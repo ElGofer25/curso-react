@@ -1,0 +1,107 @@
+# Testing
+
+## Primeras pruebas automáticas
+
+- Usamos **Vitest**. Las pruebas se ejecutan con `npm run test` (se queda vigilando cambios) o `npm run test:run` (una sola vez).
+- Hay dos formas de organizar las pruebas:
+  - Una carpeta `tests/` que replica la estructura de `src/`.
+  - Poner el archivo de prueba junto al archivo que prueba. Así lo hacemos en este proyecto, en `src/helpers/`.
+- El archivo de prueba se llama igual que el archivo a probar, con `.test` antes de la extensión: `math.helper.ts` → `math.helper.test.ts`.
+- Cada archivo de prueba debe tener **al menos una** prueba.
+- Solo podemos probar lo que está **exportado** (`export function plus...`).
+
+### Funciones básicas (se importan de `vitest`)
+
+| Función | Para qué sirve |
+|---|---|
+| `describe('Sujeto', () => {...})` | Agrupa pruebas relacionadas y describe el sujeto de prueba |
+| `test('should ...', () => {...})` | Define una prueba individual |
+| `expect(valor).toBe(esperado)` | Comprueba el resultado. Sustituye los `if` y `throw new Error` manuales |
+
+### Patrón AAA (Arrange, Act, Assert)
+
+```ts
+import { describe, expect, test } from 'vitest';
+import { plus } from './math.helper';
+
+describe('plus', () => {
+  test('should add two positive numbers', () => {
+    // 1. Arrange: preparar los datos
+    const a = 1;
+    const b = 2;
+
+    // 2. Act: ejecutar lo que se prueba
+    const result = plus(a, b);
+
+    // 3. Assert: verificar el resultado
+    expect(result).toBe(a + b);
+  });
+});
+```
+
+---
+
+## Pruebas sobre componentes de React
+
+### Testing Library
+
+Es una librería para **renderizar componentes en las pruebas** y consultarlos como lo haría un usuario (por texto, rol, etc.).
+
+```bash
+npm install --save-dev @testing-library/react @testing-library/dom @types/react @types/react-dom
+```
+
+### Configuración
+
+Las pruebas corren en Node, que no tiene navegador. **jsdom** simula el DOM (`document`, `window`) para poder renderizar componentes.
+
+En `vite.config.ts`:
+
+1. Importamos `defineConfig` de `vitest/config` en lugar de `vite`, para que reconozca la propiedad `test`.
+2. Agregamos el objeto `test`:
+
+```ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [ /* ... */ ],
+  test: {
+    environment: 'jsdom', // simula el navegador
+    globals: true,        // describe, test y expect disponibles sin importarlos
+  },
+});
+```
+
+3. La primera vez que corremos las pruebas, Vitest pide instalar `jsdom`. Aceptamos, o lo instalamos con `npm install -D jsdom`.
+
+### Escribir la prueba
+
+- Lo que probamos es el **componente exportado** (`export function MyAwesomeApp() {...}`).
+- Creamos el archivo de prueba "paralelo" al componente.
+- `render(<Componente />)`: monta el componente en el DOM simulado.
+- `screen`: consulta lo que se renderizó (`screen.getByText(...)`). `screen.debug()` imprime el HTML en consola.
+- Usamos nombres claros y específicos en `describe` y `test`.
+
+```tsx
+import { describe, test } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MyAwesomeApp } from '../MyAwesomeApp';
+
+describe('MyAwesomeApp testing', () => {
+  test('Should render firstName and lastName', () => {
+    render(<MyAwesomeApp />);
+    screen.debug();
+  });
+});
+```
+
+> **Importante:** si la prueba usa JSX (`<MyAwesomeApp />`), el archivo debe ser **`.tsx`**, no `.ts`.
+> En un `.ts`, TypeScript lee `<MyAwesomeApp` como una conversión de tipo (`<Tipo>valor`) y falla con `Unexpected token`. Parece un error de importación, pero no lo es.
+
+---
+
+## Entorno de producción
+
+- `npm run build` primero verifica los tipos (`tsc -b`) y luego Vite genera la carpeta **`dist/`**.
+- **¿Qué es `dist/`?** Es la carpeta de *distribución*: la versión final de la app, con HTML, CSS y JS optimizados y minificados. Es lo que se sube al servidor o hosting. No se edita a mano: se vuelve a generar con cada build.
+- `npm run preview` sirve `dist/` en local para revisarla antes de subirla.
