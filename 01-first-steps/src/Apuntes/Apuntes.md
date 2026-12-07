@@ -256,178 +256,339 @@ export const ItemCounter = ({ name, quantity = 1 }: ItemCounterProps) => { ... }
 
 ## Hooks
 
-### ¿Qué son? (respuesta a "¿casi todos son funciones?")
+### 0. La idea que explica todo lo demás
 
-**Todos los hooks son funciones**, sin excepción. Lo que los hace especiales es que **"se enganchan" (*hook*) a funciones internas de React** que una función normal no puede usar: guardar estado entre renders, ejecutar efectos o leer un contexto.
-
-- Se reconocen porque su nombre **empieza por `use`**: `useState`, `useEffect`, `useContext`...
-- El único caso especial es `use` (React 19). También es una función, pero es el único hook que **sí** se puede llamar dentro de un `if` o un bucle. Por eso a veces se dice "casi todos": la diferencia está en las reglas, no en que sean funciones.
-
-**¿Por qué hacen falta?** Un componente es una función que React **vuelve a ejecutar en cada render**. Fíjate en este ejemplo:
+Un componente es **una función que React vuelve a ejecutar en cada render**. Cada vez que se ejecuta, todas sus variables nacen de cero:
 
 ```tsx
 export const ItemCounter = () => {
-  let count = 5;                        // ❌
-  const handleAdd = () => { count++ };  // cambia la variable...
-  return <span>{count}</span>;          // ...pero la pantalla sigue mostrando 5
+  let count = 5;                        // ❌ se reinicia a 5 en cada render
+  const handleAdd = () => { count++ };  // cambia la variable, pero React no se entera
+  return <span>{count}</span>;          // la pantalla sigue mostrando 5
 }
 ```
-Falla por dos motivos:
-1. **React no se entera** de que `count` cambió, así que no vuelve a renderizar.
-2. Aunque volviera a renderizar, la función se ejecutaría desde cero y `let count = 5` **reiniciaría** el valor.
 
-`useState` resuelve las dos cosas: **guarda el valor fuera de la función**, dentro de React, y **avisa a React para que vuelva a renderizar** cuando cambia.
+Una función normal no tiene **memoria** entre ejecuciones ni forma de **avisarle a React** que algo cambió. Los hooks le dan a tu componente esas capacidades:
 
-### Reglas de los hooks (completando tu lista)
+| Necesito que mi componente... | Hook |
+|---|---|
+| **recuerde** un valor y **se vuelva a pintar** cuando cambie | `useState` |
+| **haga algo fuera de React** (API, timer, `document.title`) después de pintarse | `useEffect` |
+| **recuerde** un valor **sin** volver a pintarse, o tome un elemento del DOM | `useRef` |
+| **lea** un valor compartido sin pasarlo como prop por cada nivel | `useContext` |
+| **reutilice** lógica con estado/efectos en varios componentes | *custom hook* (`useAlgo`) |
 
-**1. Solo en el nivel superior del componente.** No se pueden llamar dentro de `if`, bucles, funciones anidadas ni **después de un `return` anticipado**.
-- Tu regla 0 ("al inicio, antes del return") va bien encaminada. Lo importante es que **siempre se ejecuten todos, y en el mismo orden**, en cada render.
-- **Por qué:** React no identifica cada hook por el nombre de la variable, sino por el **orden en que se llaman**. Internamente piensa "el 1.er `useState` de este componente es X, el 2.º es Y". Si un `if` se salta uno, los siguientes se desplazan y los valores se cruzan.
+> **Si solo recuerdas una cosa:** `useState` = memoria que **sí** repinta. `useRef` = memoria que **no** repinta. `useEffect` = código que corre **después** de pintar, para hablar con el mundo exterior.
+
+---
+
+### 1. Qué es un hook y sus 3 reglas
+
+**Todos los hooks son funciones** cuyo nombre empieza por `use`. Lo especial es que "se enganchan" (*hook*) a la maquinaria interna de React. (El único raro es `use` de React 19: es el único que sí se puede llamar dentro de un `if`.)
+
+**Regla 1 — Siempre en el nivel superior del componente, siempre todos y en el mismo orden.**
+Nada de hooks dentro de `if`, bucles, funciones internas o después de un `return` anticipado.
+
+*Por qué:* React no sabe cómo se llaman tus variables. Identifica cada hook **por el orden** en que se llama: "el 1.er `useState` es `count`, el 2.º es `name`". Si un `if` se salta uno, los siguientes se recorren y los valores se cruzan.
 
 ```tsx
 // ❌ Mal
-if (name === '') return null;          // return anticipado...
-const [count, setCount] = useState(1); // ...a veces este hook no se ejecuta
+if (name === '') return null;          // a veces el hook de abajo no se ejecuta
+const [count, setCount] = useState(1);
 
-if (count > 3) {
-  const [x, setX] = useState(0);       // hook condicional
-}
-
-// ✅ Bien: primero todos los hooks y después las condiciones
+// ✅ Bien: primero TODOS los hooks, después las condiciones
 const [count, setCount] = useState(1);
 if (name === '') return null;
 ```
 
-**2. Solo dentro de componentes de React o de *custom hooks*.** No se pueden llamar en funciones normales, en clases ni **dentro de manejadores de eventos**:
+**Regla 2 — Solo dentro de componentes o de custom hooks.** No en funciones normales ni dentro de manejadores de eventos. Ojo: **llamar al setter** (`setCount`) dentro de un handler sí está bien; lo que no se puede es **crear** el hook ahí.
+
 ```tsx
 const handleAdd = () => {
-  const [x, setX] = useState(0);  // ❌ dentro de un handler
-  setCount(count + 1);            // ✅ llamar al SETTER aquí sí está permitido
+  const [x, setX] = useState(0);  // ❌ crear un hook en un handler
+  setCount(count + 1);            // ✅ usar el setter
 };
 ```
 
-**3. Los *custom hooks* (los que crees tú) también deben empezar por `use`** (`useCounter`). Así React y ESLint saben que deben aplicarles estas reglas.
+**Regla 3 — Tus propios hooks también empiezan por `use`** (`useCounter`). Así React y ESLint saben que deben vigilar las reglas 1 y 2 dentro de ellos.
 
-> El plugin `eslint-plugin-react-hooks` (ya incluido en el proyecto) detecta estos errores: `npm run lint`.
+> `npm run lint` (con `eslint-plugin-react-hooks`, ya instalado) te avisa si rompes alguna.
 
 ---
 
-### `useState` a fondo
+### 2. `useState`: memoria que repinta
 
 ```tsx
 const [count, setCount] = useState(quantity);
-//     │        │                    └─ valor inicial
-//     │        └─ función para cambiarlo (setter)
-//     └─ valor actual en ESTE render
+//     │        │                    └─ valor inicial (solo se usa en el 1.er render)
+//     │        └─ setter: guarda un valor nuevo y pide un render
+//     └─ valor en ESTE render (es una constante)
 ```
 
-- `useState` devuelve un **array de 2 elementos**, y la desestructuración `[a, b]` les pone nombre. Los nombres los eliges tú. La convención es `[algo, setAlgo]`.
-- **Tipo:** TypeScript lo deduce del valor inicial (aquí `number`). Cuando no se puede deducir, se indica explícitamente: `useState<string[]>([])` o `useState<User | null>(null)`.
-
-#### El ciclo completo (qué pasa al hacer click en +1)
-
+**Lo que pasa al hacer click en +1:**
 ```
 1. Click → handleAdd() → setCount(6)
-2. React guarda 6 y PROGRAMA un nuevo render (no es inmediato)
-3. React vuelve a ejecutar la función ItemCounter entera
+2. React guarda 6 y PROGRAMA un render (no es inmediato)
+3. React vuelve a ejecutar ItemCounter completo
 4. Esta vez useState(...) devuelve 6 (ignora el valor inicial)
-5. Se genera el JSX nuevo → React compara con el anterior → actualiza en el DOM SOLO el <span> que cambió
+5. React compara el JSX nuevo con el viejo y cambia en el DOM solo el <span>
 ```
 
-#### 1. El valor inicial solo se usa en el primer render
-`useState(quantity)` lee `quantity` **una sola vez**, al montar el componente. Si después el padre cambiara `quantity` a 10, `count` **no se actualizaría**. La prop solo sirve como "semilla" del estado. Por eso es habitual llamarla `initialQuantity`, para que quede claro.
+**Tipos:** TS lo deduce del valor inicial. Si no puede, se lo dices: `useState<string[]>([])`, `useState<User | null>(null)`.
 
-#### 2. El estado es una "foto" de cada render
-Dentro de un render, `count` es una **constante**. Llamar a `setCount` no cambia la variable que ya tienes, sino que pide un render nuevo con un valor nuevo:
+#### Las 5 trampas de `useState`
+
+**1. El valor inicial se lee una sola vez.** Si el padre cambia `quantity` después, `count` no se entera. La prop solo es la "semilla" (por eso suele llamarse `initialQuantity`).
+
+**2. El estado es una foto del render actual.** `setCount` no cambia `count` en ese momento:
 ```tsx
 const handleAdd = () => {
   setCount(count + 1);
-  console.log(count);   // ⚠️ sigue mostrando el valor VIEJO
+  console.log(count);     // ⚠️ valor VIEJO
+  setCount(count + 1);    // count sigue siendo el viejo → sumas 1, no 2
 };
 ```
-Una consecuencia que suele pillar desprevenido:
-```tsx
-setCount(count + 1);
-setCount(count + 1);    // count sigue siendo 5 en las dos líneas → resultado: 6, no 7
-```
-**Solución, la función actualizadora:** le pasas una función que recibe el valor más reciente:
+Si el valor nuevo depende del anterior, usa la **función actualizadora**, que recibe el valor más reciente:
 ```tsx
 setCount(c => c + 1);
-setCount(c => c + 1);   // → 7 ✅
+setCount(c => c + 1);     // ✅ suma 2
 ```
-**Regla práctica:** si el nuevo valor depende del anterior, usa `setX(prev => ...)`. Para un solo `+1` en un click, las dos formas funcionan.
 
-#### 3. Cada instancia tiene su propio estado
-En `main.tsx` renderizas 4 `<ItemCounter />` y **cada uno tiene su propio `count`**, independiente de los demás. El estado pertenece a **esa instancia en esa posición del árbol**, y por eso importa el `key`: si cambia el `key`, React considera que es otro componente y **reinicia su estado**.
-
-#### 4. Objetos y arrays: nunca mutar, siempre crear uno nuevo
-React decide si hay que volver a renderizar comparando la **referencia** (`Object.is(viejo, nuevo)`). Si modificas el mismo objeto, la referencia no cambia, así que React cree que no pasó nada.
+**3. Objetos y arrays: nunca mutes, crea uno nuevo.** React detecta cambios comparando la **referencia**. Si modificas el mismo objeto, para React "no pasó nada".
 ```tsx
-// ❌ Mutar: la pantalla NO se actualiza
-items.push(nuevo);       setItems(items);
-user.name = 'Diego';     setUser(user);
-
-// ✅ Crear una copia nueva
-setItems([...items, nuevo]);                            // agregar
-setItems(items.filter(i => i.id !== id));               // eliminar
-setItems(items.map(i => i.id === id ? {...i, qty: 2} : i)); // modificar uno
-setUser({ ...user, name: 'Diego' });                    // cambiar una propiedad
+items.push(nuevo); setItems(items);                         // ❌ no repinta
+setItems([...items, nuevo]);                                 // ✅ agregar
+setItems(items.filter(i => i.id !== id));                    // ✅ eliminar
+setItems(items.map(i => i.id === id ? { ...i, qty: 2 } : i)); // ✅ modificar uno
+setUser({ ...user, name: 'Diego' });                         // ✅ cambiar una propiedad
 ```
 
-#### 5. No guardes en el estado lo que puedes calcular
+**4. No guardes en estado lo que puedes calcular.**
 ```tsx
 const [count, setCount] = useState(1);
-const isMinimum = count === 1;   // ✅ valor derivado: se recalcula en cada render
-// ❌ no hagas otro useState para isMinimum: tendrías que mantener los dos sincronizados
+const isMinimum = count === 1;   // ✅ se recalcula solo en cada render
 ```
-Es lo que ya haces con `color: count === 1 ? 'red' : 'black'`.
+Un segundo `useState` para `isMinimum` te obligaría a mantener los dos sincronizados a mano.
 
-#### 6. Otros detalles
-- **Valor inicial costoso:** `useState(() => calcularAlgoPesado())`. Si pasas la función, React solo la ejecuta en el primer render.
-- **Si guardas el mismo valor** (`setCount(5)` cuando ya vale 5), React puede saltarse el render.
-- **StrictMode** ejecuta el componente **dos veces** en desarrollo. Si ves un `console.log` duplicado, es por eso, no es un error.
-- **El bug que corregimos:** `setCount(quantity + 1)` usaba la prop, que **nunca cambia**, en lugar del estado. Siempre calculaba `5 + 1 = 6` y el contador se quedaba ahí. **Para leer el valor actual, usa siempre el estado (`count`), no la prop.**
+**5. Lee el estado, no la prop.** El bug que corregimos: `setCount(quantity + 1)` siempre daba `5 + 1 = 6` porque `quantity` nunca cambia. El valor actual vive en `count`.
+
+> Cada `<ItemCounter />` tiene **su propio** `count`. El estado pertenece a esa instancia en esa posición del árbol; si cambias su `key`, React la trata como nueva y **reinicia** su estado.
 
 ---
 
-### Otros hooks que vienen (aún no usados en el proyecto)
+### 3. `useEffect`: hablar con el mundo exterior
 
-**`useEffect`: sincronizar el componente con algo externo** (pedir datos a una API, temporizadores, suscripciones, `document.title`).
+Un render debe ser un **cálculo puro**: recibe props/estado y devuelve JSX, nada más. Lo que **no** es dibujar (pedir datos, poner un timer, cambiar el título de la pestaña, escuchar el scroll) va en un efecto, que React ejecuta **después** de pintar.
+
+#### Anatomía
 ```tsx
 useEffect(() => {
+  // 1. EFECTO: lo que quieres hacer
   const id = setInterval(() => console.log('tick'), 1000);
-  return () => clearInterval(id);   // limpieza: se ejecuta antes del siguiente efecto y al desmontar
-}, []);                             // array de dependencias
+
+  // 2. LIMPIEZA (opcional): deshacer lo anterior
+  return () => clearInterval(id);
+
+}, []); // 3. DEPENDENCIAS: cuándo volver a ejecutarlo
 ```
-| Dependencias | Cuándo se ejecuta |
+
+#### Las dependencias deciden cuándo corre
+| Segundo argumento | Se ejecuta... |
 |---|---|
-| (sin array) | Después de **cada** render |
-| `[]` | Una sola vez, al montar |
-| `[count]` | Al montar y cada vez que cambia `count` |
+| *(nada)* | después de **cada** render (casi nunca lo quieres) |
+| `[]` | una vez, al montar el componente |
+| `[count]` | al montar y cada vez que `count` cambie |
 
-- Se ejecuta **después** de que React pinta la pantalla, no durante el render.
-- En desarrollo, StrictMode hace *montar → limpiar → montar* para comprobar que tu limpieza funciona.
-- **No lo uses** para calcular valores derivados de props o estado: calcúlalos directamente (punto 5 de `useState`).
+**Regla:** pon en el array **toda** variable de props/estado que uses dentro del efecto. El linter te avisa si falta alguna; hazle caso.
 
-**`useContext`: leer un valor compartido sin pasarlo como prop por cada nivel** (lo que se llama *prop drilling*). Se usa para el tema, el usuario logueado o el carrito.
+#### La limpieza
+Se ejecuta **antes de volver a correr el efecto** y **cuando el componente desaparece**. Si el efecto "enciende" algo (timer, listener, suscripción), la limpieza lo "apaga". Sin ella, al desmontar y volver a montar tendrías dos timers, tres listeners...
+
+> En desarrollo, StrictMode hace *montar → limpiar → montar* a propósito, para que notes si te falta la limpieza. Por eso ves los `console.log` del efecto dos veces.
+
+#### Ejemplo aplicado al contador
 ```tsx
-const ThemeContext = createContext('light');
-<ThemeContext value="dark"> ... </ThemeContext>    // quien lo provee
-const theme = useContext(ThemeContext);            // quien lo lee, en cualquier nivel por debajo
+const [count, setCount] = useState(quantity);
+
+useEffect(() => {
+  document.title = `${name}: ${count}`;   // tocar algo FUERA de React
+}, [name, count]);                        // re-sincroniza cuando cambian
 ```
 
-**`useRef`: guardar un valor que persiste entre renders pero que NO provoca un render al cambiar**, o acceder a un elemento del DOM (`inputRef.current.focus()`).
+#### Cuándo NO usar `useEffect`
+- **Para calcular algo a partir de props/estado.** Calcúlalo directo en el cuerpo (trampa 4).
+  ```tsx
+  // ❌ un render extra y estado duplicado
+  const [total, setTotal] = useState(0);
+  useEffect(() => setTotal(price * count), [price, count]);
+  // ✅
+  const total = price * count;
+  ```
+- **Para responder a un click.** Esa lógica va en el handler (`handleAdd`), no en un efecto que "vigila" el estado.
 
-**`useMemo` / `useCallback`: memorizar cálculos o funciones.** En este proyecto el **React Compiler** ya lo hace automáticamente, así que casi no los necesitarás.
+**Pregunta para decidir:** *¿esto pasa porque el usuario hizo algo?* → handler. *¿Pasa porque el componente está en pantalla y debe estar sincronizado con algo externo?* → efecto.
 
-### Tabla rápida: estado, props y variables
+---
 
-| | Props | Estado (`useState`) | Variable normal (`const`/`let`) |
-|---|---|---|---|
-| ¿Quién lo define? | El padre | El propio componente | El propio componente |
-| ¿Se puede cambiar? | No (solo lectura) | Sí, con el setter | Sí, pero React no se entera |
-| ¿Provoca un render al cambiar? | Sí (si el padre las cambia) | **Sí** | No |
-| ¿Persiste entre renders? | — | **Sí** | No, se reinicia |
+### 4. `useRef`: memoria que NO repinta
+
+```tsx
+const renders = useRef(0);
+renders.current++;          // persiste entre renders, pero cambiarlo NO repinta
+```
+Se usa para dos cosas:
+
+**a) Tomar un elemento del DOM:**
+```tsx
+const inputRef = useRef<HTMLInputElement>(null);
+const handleClick = () => inputRef.current?.focus();
+return <input ref={inputRef} />;
+```
+
+**b) Guardar algo que necesitas recordar pero que no se muestra** (el id de un `setInterval`, el valor anterior de algo).
+
+> Lee o modifica `ref.current` en handlers y efectos, **no durante el render** (el React Compiler lo da por hecho).
+
+---
+
+### 5. `useState` vs `useRef` vs `useEffect` vs variable normal
+
+Las cuatro con el mismo objetivo, contar clicks:
+
+```tsx
+let a = 0;                          // variable: se reinicia en cada render
+const [b, setB] = useState(0);      // estado: persiste y repinta
+const c = useRef(0);                // ref: persiste pero NO repinta
+useEffect(() => { /* ... */ }, [b]); // efecto: no guarda nada; REACCIONA después de pintar
+```
+
+| | Variable normal | `useState` | `useRef` | `useEffect` |
+|---|---|---|---|---|
+| ¿Guarda un valor? | Sí, solo en este render | Sí, entre renders | Sí, entre renders | No |
+| ¿Cambiarlo repinta? | No | **Sí** | No | — |
+| ¿Cómo se cambia? | `a = 1` | `setB(1)` | `c.current = 1` | — |
+| ¿Para qué? | Cálculos del render | Lo que se ve en pantalla | Datos "internos", DOM | Sincronizar con el exterior |
+
+**Cómo elegir:**
+1. ¿Se puede calcular de props/estado? → **variable** (`const`).
+2. ¿Se ve en pantalla y cambia? → **`useState`**.
+3. ¿Necesito recordarlo pero no se ve? → **`useRef`**.
+4. ¿Tengo que tocar algo fuera de React? → **`useEffect`**.
+
+---
+
+### 6. `useContext`, `useMemo` y `useCallback` (breve)
+
+**`useContext`**: evita pasar una prop por 5 niveles (*prop drilling*). Útil para tema, usuario logueado o carrito.
+```tsx
+const ThemeContext = createContext('light');          // 1. crearlo
+<ThemeContext value="dark"> <App /> </ThemeContext>   // 2. proveerlo arriba
+const theme = useContext(ThemeContext);               // 3. leerlo en cualquier hijo
+```
+
+**`useMemo` / `useCallback`**: memorizan un cálculo o una función entre renders. En este proyecto el **React Compiler** lo hace solo, así que casi nunca los escribirás.
+
+---
+
+### 7. Custom hooks: construir tus propios hooks
+
+Un custom hook es **una función que empieza por `use` y llama a otros hooks**. Sirve para **sacar lógica del componente** y reutilizarla. No es magia: es mover código a una función.
+
+#### Paso a paso: extraer `useCounter` de `ItemCounter`
+
+**Antes**, la lógica vive dentro del componente:
+```tsx
+export const ItemCounter = ({ name, quantity = 1 }: ItemCounterProps) => {
+  const [count, setCount] = useState(quantity);
+  const handleAdd = () => setCount(c => c + 1);
+  const handleSubtract = () => setCount(c => (c === 1 ? c : c - 1));
+  return ( /* JSX */ );
+};
+```
+
+**1. Crea el archivo** `src/hooks/useCounter.ts` (`.ts`, no `.tsx`: no tiene JSX).
+
+**2. Mueve el estado y las funciones.** Lo que antes venía por props ahora llega como **parámetro**:
+```tsx
+import { useState } from 'react';
+
+export const useCounter = (initialValue = 1, min = 1) => {
+  const [count, setCount] = useState(initialValue);
+
+  const increment = () => setCount(c => c + 1);
+  const decrement = () => setCount(c => (c <= min ? c : c - 1));
+  const reset     = () => setCount(initialValue);
+
+  // 3. Devuelve lo que el componente necesita
+  return { count, increment, decrement, reset };
+};
+```
+
+**4. Úsalo en el componente**, que ahora solo se encarga de pintar:
+```tsx
+export const ItemCounter = ({ name, quantity = 1 }: ItemCounterProps) => {
+  const { count, increment, decrement } = useCounter(quantity);
+
+  return (
+    <section className={styles.itemRow}>
+      <span style={{ color: count === 1 ? 'red' : 'black' }}>{name}</span>
+      <button onClick={increment}>+1</button>
+      <span>{count}</span>
+      <button onClick={decrement}>-1</button>
+    </section>
+  );
+};
+```
+
+#### Lo que tienes que entender de los custom hooks
+- **Comparten lógica, no estado.** Si dos componentes llaman a `useCounter()`, cada uno tiene **su propio** `count`. Es como si hubieras copiado el código dentro de cada uno.
+- **Siguen las reglas de los hooks**: nivel superior, sin `if`, y su nombre empieza por `use`.
+- **¿Qué devolver?** Objeto `{ count, increment }` cuando son varias cosas (puedes tomar solo las que quieras, por nombre). Array `[value, setValue]` cuando son dos, como `useState` (puedes renombrarlas libremente).
+- **¿Cuándo crear uno?** Cuando la misma combinación de `useState`/`useEffect` aparece en varios componentes, o cuando un componente tiene tanta lógica que el JSX se pierde.
+- **Si tu función no usa ningún hook**, no es un hook: llámala sin `use` (`formatPrice`, `calcTotal`).
+
+#### Otro ejemplo, con `useEffect` dentro
+```tsx
+export const useWindowWidth = () => {
+  const [width, setWidth] = useState(window.innerWidth);
+
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize); // limpieza
+  }, []);
+
+  return width;
+};
+
+// En cualquier componente:
+const width = useWindowWidth();
+return <p>{width < 600 ? 'Móvil' : 'Escritorio'}</p>;
+```
+El componente no sabe nada de listeners ni de limpiezas: solo recibe un número que se actualiza solo.
+
+---
+
+### 8. Errores frecuentes (checklist)
+
+| Síntoma | Causa probable |
+|---|---|
+| La pantalla no se actualiza | Mutaste un objeto/array (`push`, `obj.x = ...`) o usaste una variable normal |
+| El `console.log` tras `setX` muestra el valor viejo | Normal: el estado es una foto; el nuevo valor llega en el siguiente render |
+| Dos `setCount(count + 1)` suman solo 1 | Usa `setCount(c => c + 1)` |
+| El estado no cambia cuando cambia la prop | El valor inicial de `useState` solo se lee en el primer render |
+| `console.log` o efectos duplicados en desarrollo | StrictMode; no pasa en producción |
+| Bucle infinito de renders | Un efecto hace `setX` y tiene `x` en sus dependencias, o llamaste `setX` directo en el cuerpo del componente |
+| "Rendered fewer hooks than expected" | Un hook dentro de un `if` o después de un `return` |
+
+### Tabla rápida: props, estado, ref y variables
+
+| | Props | Estado (`useState`) | Ref (`useRef`) | Variable (`const`/`let`) |
+|---|---|---|---|---|
+| ¿Quién lo define? | El padre | El componente | El componente | El componente |
+| ¿Se puede cambiar? | No (solo lectura) | Sí, con el setter | Sí, con `.current` | Sí, pero React no se entera |
+| ¿Repinta al cambiar? | Sí (si el padre las cambia) | **Sí** | No | No |
+| ¿Persiste entre renders? | — | **Sí** | **Sí** | No, se reinicia |
 
 ---
 
@@ -442,5 +603,7 @@ const theme = useContext(ThemeContext);            // quien lo lee, en cualquier
 - **Estilos:** con CSS Modules (`.module.css` + `styles.clase`) la clase queda encapsulada; el `.css` normal es global.
 - **Hooks:** son funciones que empiezan por `use`. Se llaman siempre, en el mismo orden y en el nivel superior de un componente o de un custom hook.
 - **`useState`:** el valor inicial solo cuenta en el primer render y el estado es una foto de cada render. Usa `setX(prev => ...)` cuando el nuevo valor dependa del anterior. Nunca mutes objetos ni arrays.
+- **`useState` vs `useRef` vs `useEffect`:** el estado recuerda y repinta; el ref recuerda sin repintar; el efecto no guarda nada, corre después de pintar para sincronizarse con algo externo (y su limpieza deshace lo que hizo).
+- **Custom hooks:** son funciones `useAlgo` que agrupan `useState`/`useEffect` para reutilizarlos. Comparten la lógica, no el estado.
 - **Vite** sirve ES Modules en desarrollo y empaqueta con Rolldown para producción. **TypeScript** (`noEmit`) solo verifica tipos, y un import sin usar rompe el build.
 - **StrictMode** duplica renders y efectos, solo en desarrollo. El **React Compiler** hace la memorización automáticamente.
