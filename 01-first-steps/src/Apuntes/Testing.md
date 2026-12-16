@@ -104,4 +104,30 @@ describe('MyAwesomeApp testing', () => {
 
 - `npm run build` primero verifica los tipos (`tsc -b`) y luego Vite genera la carpeta **`dist/`**.
 - **¿Qué es `dist/`?** Es la carpeta de *distribución*: la versión final de la app, con HTML, CSS y JS optimizados y minificados. Es lo que se sube al servidor o hosting. No se edita a mano: se vuelve a generar con cada build.
-- `npm run preview` sirve `dist/` en local para revisarla antes de subirla.
+- `npm run preview` sirve `dist/` en local para revisarla antes de subirla
+
+* ¿Qué es un DOM?
+
+## 55. Buscar elementos en el componente renderizado:
+
+//AGENTE: Para los siguientes métodos explica que hacen.
+* método 'innerHTML'
+* método '.toContain'
+* '' '.getByText'
+
+## 56. Snapshots
+* Podemos asegurar como luce el renderizado de un componente, de que nadie lo cambie manualmente o si cambia entonces ser informados de ese cambio
+* Qué es? Una fotografía del componente renderizado, nos sirve para comprobar que la foto es exactamente igual que el componente
+* A la larga, el método se vuelve muy rigido. Si el componente recibe muchas modificaciones, el snapshot no es buena idea.
+
+
+## 57. Pruebas en ItemCounter & 58. Disparar eventos
+* Para eventos, lo unico que haremos será probar el botón y verificar que pase lo que esperamos.
+* Para disparar eventos usamos fireEvent, este fireEvent va a 'detonar' el handle.
+
+## 59. Comprobar estilos
+* Lo que evaluamos es el producto cuando el count es 1, el cambio de color según la cantidad
+* con el método .style.color comparamos contra el color, considerando la cantidad
+
+## 61. Componentes ficticios - Mock components
+* Qué es un mock?
