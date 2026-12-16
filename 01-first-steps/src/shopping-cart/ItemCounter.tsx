@@ -3,12 +3,12 @@ import { useState, type CSSProperties } from "react";
 import styles from './ItemCounter.module.css';
 
 
-// const myStyles: CSSProperties = {
-//     display: 'flex',
-//     alignItems: 'center',
-//     gap: 10,
-//     marginTop: 10,
-// };
+const myStyles: CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+};
 interface ItemCounterProps {
     name: string;
     quantity: number | undefined; //Esto es lo mismo que esto: quantity?:number
@@ -23,7 +23,8 @@ export const ItemCounter = ({ name, quantity = 1 }: ItemCounterProps) => {
     const [count, setCount] = useState(quantity);
 
     //Con los siguientes handle podemos sumar o restar, dentro de ellos podemos setear condicionales
-    const handleAdd = () => { setCount(count + 1) };
+    const handleAdd = () => { 
+        setCount(count + 1) };
     const handleSubtract = () => {
         if (count === 1) return;
         setCount(count - 1)

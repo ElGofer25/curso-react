@@ -44,7 +44,8 @@ const myStyles: CSSProperties = {
 export function MyAwesomeApp() {
     // Si dejamos las constantes dentro de la función, estos también forman parte del ciclo de ejecución de react.
     return (
-        <>  //Para llamar el valor de una const usamos las llaves {name}
+        //Para llamar el valor de una const usamos las llaves {name}
+        <div data-testid="my-awesome-app">  
             <h1>{phrase}</h1>
             <h3>{nickName}</h3>
 
@@ -64,10 +65,10 @@ export function MyAwesomeApp() {
             3. En lugar de dejar los styles 'hardcodeados' podemos declararlos dentro de una constante y asignarselos al styles así: styles = {{ myStyles }} */}
 
             <p style={myStyles}>
-                {JSON.stringify(address)}
+                {JSON.stringify(address)} 
             </p>
 
-        </>
+        </div>
 
     )
 }
