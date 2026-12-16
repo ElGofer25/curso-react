@@ -106,37 +106,140 @@ describe('MyAwesomeApp testing', () => {
 - **¿Qué es `dist/`?** Es la carpeta de *distribución*: la versión final de la app, con HTML, CSS y JS optimizados y minificados. Es lo que se sube al servidor o hosting. No se edita a mano: se vuelve a generar con cada build.
 - `npm run preview` sirve `dist/` en local para revisarla antes de subirla
 
-* ¿Qué es un DOM?
+> **DOM** (*Document Object Model*): el árbol de objetos que el navegador construye a partir del HTML. Cada etiqueta es un **nodo** que JavaScript puede leer o cambiar (`document.querySelector('h1').textContent = 'Hola'`).
+> React no reescribe el HTML: actualiza el DOM. En las pruebas no hay navegador, por eso **jsdom** crea un DOM simulado dentro de Node.
 
 ## 55. Buscar elementos en el componente renderizado:
 
-//AGENTE: Para los siguientes métodos explica que hacen.
 * método 'innerHTML'
+  * Devuelve como **texto** el HTML que hay dentro de un elemento: `h1.innerHTML` → `'My first app'`. Es una propiedad del DOM, no un método de Testing Library.
 * método '.toContain'
+  * Se usa con `expect` y pasa si el texto (o el arreglo) **incluye** el valor: `expect('My first app').toContain('first')`. A diferencia de `toBe`, no exige que sea idéntico.
 * '' '.getByText'
+  * Busca en lo renderizado el elemento que muestra ese texto, como lo haría un usuario: `screen.getByText('El gofer 25')`. Si no lo encuentra, o encuentra más de uno, lanza un error y la prueba falla.
+
+`render()` devuelve `container`: el `<div>` donde se montó el componente. Desde ahí, o desde `screen`, buscamos lo que se dibujó.
+
+```tsx
+test('Should render firstName and lastName', () => {
+  const { container } = render(<MyAwesomeApp />);
+
+  const h1 = container.querySelector('h1');
+  expect(h1?.innerHTML).toContain('My first app');
+
+  expect(screen.getByText('El gofer 25')).toBeDefined();
+});
+```
+
+- Variantes útiles de las consultas:
+  - `getAllBy...` devuelve un arreglo (ej. `getAllByRole('button')`).
+  - `getByTestId('x')` busca por el atributo `data-testid="x"`.
+  - `queryByText` devuelve `null` en vez de lanzar error. Sirve para comprobar que algo **no** está.
+- Conviene usar `screen.getBy...`: `innerHTML` amarra la prueba a la estructura exacta del HTML.
 
 ## 56. Snapshots
-* Podemos asegurar como luce el renderizado de un componente, de que nadie lo cambie manualmente o si cambia entonces ser informados de ese cambio
 * Qué es? Una fotografía del componente renderizado, nos sirve para comprobar que la foto es exactamente igual que el componente
 * A la larga, el método se vuelve muy rigido. Si el componente recibe muchas modificaciones, el snapshot no es buena idea.
 
+```tsx
+const { container } = render(<FirstStepsApp />);
+expect(container).toMatchSnapshot();
+```
+
+- **Primera ejecución:** crea la "foto" en `__snapshots__/<archivo>.test.tsx.snap`.
+- **Siguientes ejecuciones:** compara contra esa foto. Si algo cambió, la prueba falla y muestra la diferencia.
+- **¿El cambio fue a propósito?** Actualiza la foto con `u` en modo watch, o con `npx vitest run -u`. El `.snap` se sube a git junto con la prueba.
+- La foto guarda lo que **realmente** se renderizó. En `FirstStepsApp` aparecen los `<div data-testid="ItemCounter" />` del mock, no los `ItemCounter` reales.
+- Si borras o renombras una prueba, su foto queda **obsoleta**. Vitest lo avisa y `-u` la limpia.
 
 ## 57. Pruebas en ItemCounter & 58. Disparar eventos
-* Para eventos, lo unico que haremos será probar el botón y verificar que pase lo que esperamos.
-* Para disparar eventos usamos fireEvent, este fireEvent va a 'detonar' el handle.
+
+```tsx
+render(<ItemCounter name="Control de Nintendo" quantity={5} />);
+const [buttonAdd, buttonSubtract] = screen.getAllByRole('button'); // en el orden en que aparecen
+
+fireEvent.click(buttonSubtract);              // ejecuta handleSubtract
+expect(screen.getByText('4')).toBeDefined();  // el contador bajó
+```
+
+- **Receta:** renderizar con props → encontrar el elemento → `fireEvent.<evento>` → verificar el resultado en pantalla.
+- El evento corresponde a la prop del componente: `onClick` → `fireEvent.click`, `onChange` → `fireEvent.change`.
+- Con la desestructuración `const [, buttonSubtract]` te saltas el primer elemento del arreglo.
+- Prueba también los **casos límite**: con `quantity={1}`, el `-1` no baja de 1 por el `if (count === 1) return`.
+- `.not` niega cualquier *matcher*: `expect(x).not.toBeNull()`.
 
 ## 59. Comprobar estilos
-* Lo que evaluamos es el producto cuando el count es 1, el cambio de color según la cantidad
-* con el método .style.color comparamos contra el color, considerando la cantidad
+
+```tsx
+render(<ItemCounter name="Test item" quantity={1} />);
+expect(screen.getByText('Test item').style.color).toBe('red'); // con quantity={2} → 'black'
+```
+
+- `element.style` lee solo los estilos **en línea** (`style={{ color: ... }}`). jsdom no aplica los archivos CSS, así que las clases de CSS Modules no se pueden comprobar así.
+- Prueba **cada rama** de la condición (`count === 1 ? 'red' : 'black'`): una prueba por color.
+- jsdom normaliza los colores: un hex como `#f0a3a3` se lee como `rgb(240, 163, 163)`, como se ve en el snapshot de `MyAwesomeApp`.
 
 ## 61. Componentes ficticios - Mock components
-* Qué es un mock?
-* Cuando podemos usarlo y cuando no
+
+**Mock:** una versión falsa de un componente, función o módulo que **reemplaza al real** durante la prueba.
+
+```tsx
+vi.mock('../shopping-cart/ItemCounter', () => ({
+  ItemCounter: () => <div data-testid="ItemCounter" />,
+}));
+
+render(<FirstStepsApp />);
+expect(screen.getAllByTestId('ItemCounter').length).toBe(3);
+```
+
+- La ruta es **relativa al archivo de prueba** y debe ser la misma que importa el componente probado.
+- Vitest "sube" `vi.mock` al inicio del archivo (*hoisting*), así que el reemplazo se aplica antes de los `import`.
+- **Cuándo sí:** para probar al padre sin depender de sus hijos (aislar), o cuando el hijo hace peticiones HTTP, usa timers, librerías externas o es pesado.
+- **Cuándo no:**
+  - Para el componente que estás probando.
+  - Cuando lo que quieres verificar es cómo funcionan las piezas juntas.
+  - En exceso: si todo es falso, la prueba ya no comprueba nada real. Además, un mock no se entera si el componente real cambia.
 
 ## 62. Esperar argumentos específicos
 * En el mock, es posible desestructurar las props
-* fn() es un mecanismo muy usado, se trata de una función que nos indica con que argumentos fue llamada, podemos simular retornos y es muy util al hacer peticiones http.
-* Métodos: before each, after each and after all
+
+```tsx
+const mockItemCounter = vi.fn((_props: unknown) => <div data-testid="ItemCounter" />);
+vi.mock('../shopping-cart/ItemCounter', () => ({
+  ItemCounter: (props: unknown) => mockItemCounter(props), // el mock le pasa las props al espía
+}));
+
+expect(mockItemCounter).toHaveBeenCalledTimes(3);
+expect(mockItemCounter).toHaveBeenCalledWith({ name: 'Pro Controller', quantity: 2 });
+```
+
+- `vi.fn()` crea una función **espía**: guarda cuántas veces se llamó y con qué argumentos.
+- *Matchers* para espías: `toHaveBeenCalled()`, `toHaveBeenCalledTimes(n)` y `toHaveBeenCalledWith(args)`.
+- Para simular lo que devuelve: `mockReturnValue(x)`, o `mockResolvedValue(data)` para promesas como una petición HTTP.
+- El `_` en `_props` indica que el parámetro no se usa a propósito, y así TypeScript/ESLint no se quejan.
+
+| Hook | Se ejecuta… |
+|---|---|
+| `beforeEach` | antes de **cada** prueba |
+| `afterEach` | después de **cada** prueba |
+| `beforeAll` | una vez, antes de todas las pruebas del `describe` |
+| `afterAll` | una vez, al terminar todas |
+
+- `afterEach(() => vi.clearAllMocks())` borra el registro de llamadas entre pruebas.
+- Sin esa limpieza, las llamadas se acumulan: cada `render(<FirstStepsApp />)` suma 3, y `toHaveBeenCalledTimes(3)` vería 9.
+- `clearAllMocks` solo borra el historial; `resetAllMocks` además quita los retornos simulados.
 
 ## 63. Indice de cobertura
-* Podemos ver que tanto de nuestro código/proyecto ha sido 'probado' con el comando npm run coverage, lo que nos genera un folder, en él, hay que abrir el html para ver que tanto se ha probado de cada cosa
+
+**¿Qué es?** El porcentaje de tu código que se **ejecutó** al correr las pruebas. Si `ItemCounter` tiene 10 líneas y las pruebas pasaron por 8, su cobertura de líneas es del 80 %. Sirve para encontrar las partes que ninguna prueba toca.
+
+- `npm run coverage` ejecuta `vitest run --coverage`: corre las pruebas una vez y usa el paquete `@vitest/coverage-v8`, que Vitest pide instalar la primera vez.
+- Muestra una tabla en la terminal y genera la carpeta `coverage/`. Abre `coverage/index.html` en el navegador.
+- Las columnas de la tabla:
+  - `% Stmts`: instrucciones ejecutadas.
+  - `% Branch`: caminos de cada `if` o ternario. Por ejemplo, ¿se probó el `'red'` **y** el `'black'`?
+  - `% Funcs`: funciones llamadas.
+  - `% Lines`: líneas ejecutadas.
+- En el HTML, las líneas en **rojo** nunca se ejecutaron y las marcas en **amarillo** son ramas sin probar.
+- `coverage/` está en `.gitignore`: se vuelve a generar en cada ejecución.
+- **100 % no significa "sin bugs":** mide qué código **se ejecutó**, no si las pruebas verifican bien el resultado.
