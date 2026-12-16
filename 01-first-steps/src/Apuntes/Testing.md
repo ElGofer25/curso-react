@@ -131,3 +131,12 @@ describe('MyAwesomeApp testing', () => {
 
 ## 61. Componentes ficticios - Mock components
 * Qué es un mock?
+* Cuando podemos usarlo y cuando no
+
+## 62. Esperar argumentos específicos
+* En el mock, es posible desestructurar las props
+* fn() es un mecanismo muy usado, se trata de una función que nos indica con que argumentos fue llamada, podemos simular retornos y es muy util al hacer peticiones http.
+* Métodos: before each, after each and after all
+
+## 63. Indice de cobertura
+* Podemos ver que tanto de nuestro código/proyecto ha sido 'probado' con el comando npm run coverage, lo que nos genera un folder, en él, hay que abrir el html para ver que tanto se ha probado de cada cosa
