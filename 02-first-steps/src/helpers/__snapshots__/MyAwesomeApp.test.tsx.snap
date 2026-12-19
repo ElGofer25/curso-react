@@ -1,0 +1,25 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`MyAwesomeApp testing > Should match snapshot 1`] = `
+<div
+  data-testid="my-awesome-app"
+>
+  <h1>
+    My first app
+  </h1>
+  <h3>
+    El gofer 25
+  </h3>
+  <p>
+    Farcry primal,  Zelda Botw,  Fornite
+  </p>
+  <p>
+    Activo
+  </p>
+  <p
+    style="background-color: rgb(240, 163, 163); border-radius: 20px; padding: 10px; margin-top: 20px;"
+  >
+    {"zipCode":"ABC-123","country":"Canada"}
+  </p>
+</div>
+`;
