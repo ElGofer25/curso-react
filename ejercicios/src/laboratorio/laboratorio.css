@@ -1,0 +1,91 @@
+.lab {
+  display: grid;
+  grid-template-columns: 290px 1fr;
+  min-height: 100vh;
+}
+
+.lab-menu {
+  background: #1b1b1f;
+  border-right: 1px solid #333;
+  padding: 16px 12px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  overflow-y: auto;
+}
+
+.lab-logo {
+  display: block;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #fff;
+  text-decoration: none;
+  margin-bottom: 16px;
+}
+
+.lab-nivel {
+  margin-bottom: 14px;
+}
+
+.lab-nivel-titulo {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8a8a99;
+  margin: 0 0 4px;
+}
+
+.lab-enlace {
+  display: block;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #ddd;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.lab-enlace:hover {
+  background: #2a2a31;
+}
+
+.lab-enlace.activo {
+  background: #3b3b8f;
+  color: #fff;
+}
+
+.lab-codigo {
+  font-family: monospace;
+  color: #9aa0ff;
+}
+
+.lab-enlace.activo .lab-codigo {
+  color: #fff;
+}
+
+.lab-contenido {
+  padding: 24px 32px;
+  max-width: 1100px;
+}
+
+.lab-encabezado {
+  border-bottom: 1px solid #333;
+  margin-bottom: 24px;
+}
+
+.lab-encabezado h1 {
+  margin: 0 0 4px;
+}
+
+.lab-bienvenida {
+  margin-top: 15vh;
+  text-align: center;
+}
+
+.error-box {
+  border-color: #c0392b;
+}
+
+.error-box pre {
+  white-space: pre-wrap;
+  color: #ff8a80;
+}
