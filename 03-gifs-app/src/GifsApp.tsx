@@ -12,21 +12,37 @@ const previousSearches = ['goku', 'saitama', 'Eris']
 export const GifsApp = () => {
 
   const [previousTerms, setPreviousTerms] = useState(['dragon ball z']);
-  const handleTermClicked = ( term:string ) =>{ console.log({ term }) };
-  //Nombramos como query a la busqueda
-  const handleSearch = (query:string) =>{ console.log({query}) };
+  const handleTermClicked = ( term:string ) =>{ 
+    console.log({ term }) 
+  };
+  //Nombramos como query a la busqueda --> 75. Busquedas
+  const handleSearch = (query: string = '') =>{  
+    query = query.trim().toLocaleLowerCase();
+
+        if(query.length === 0) return;
+
+        //Para evitar busquedas duplicadas
+        if(previousTerms.includes(query)) return;
+
+        //Para limitar a ocho elementos
+        setPreviousTerms( [query, ...previousTerms].splice(0, 7) )
+  };
 
   return (
     <>
         {/* Header */}
         <CustomHeader title='Buscador de gifs'/>
+
         <SearchBar 
         placeHolder='Buscar'
-        onSearch={ handleSearch }/>
+        onQuery={ handleSearch }
+        />
+       
         <PreviousSearches 
         searches={previousTerms}
         onLabelClicked={handleTermClicked}
         />
+
         <GifsList gifs={mockGifs}/>
     </>
   )
