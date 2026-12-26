@@ -1,49 +1,55 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import './index.css'
-import { mockGifs } from './mock-data/gifs.mock';
 import { CustomHeader } from './shared/components/CustomHeader';
 import { SearchBar } from './shared/components/SearchBar';
 import { PreviousSearches } from './gifs/components/PreviousSearches';
 import { GifsList } from './gifs/components/GifsList';
+import { getGifsByQuery } from './gifs/actions/get-gifs-by-query.action';
+import type { Gif } from './gifs/interfaces/gif.interface';
 
 
-const previousSearches = ['goku', 'saitama', 'Eris']
 
 export const GifsApp = () => {
 
-  const [previousTerms, setPreviousTerms] = useState(['dragon ball z']);
-  const handleTermClicked = ( term:string ) =>{ 
-    console.log({ term }) 
+  const [gifs, setGifs] = useState<Gif[]>([]);
+  const [previousTerms, setPreviousTerms] = useState<string[]>([]);
+  const handleTermClicked = (term: string) => {
+    console.log({ term })
   };
-  //Nombramos como query a la busqueda --> 75. Busquedas
-  const handleSearch = (query: string = '') =>{  
+
+  //**Nombramos como query a la busqueda --> Sección 75. Busquedas
+  const handleSearch = async (query: string = '') => {
     query = query.trim().toLocaleLowerCase();
 
-        if(query.length === 0) return;
+    if (query.length === 0) return;
 
-        //Para evitar busquedas duplicadas
-        if(previousTerms.includes(query)) return;
+    //Para evitar busquedas duplicadas
+    if (previousTerms.includes(query)) return;
 
-        //Para limitar a ocho elementos
-        setPreviousTerms( [query, ...previousTerms].splice(0, 7) )
+    //Para limitar a ocho elementos
+    setPreviousTerms([query, ...previousTerms].slice(0, 8));
+
+    //*Sección 77 */
+    const gifs = await getGifsByQuery(query);
+    setGifs(gifs);
   };
 
   return (
     <>
-        {/* Header */}
-        <CustomHeader title='Buscador de gifs'/>
+      {/* Header */}
+      <CustomHeader title='Buscador de gifs' />
 
-        <SearchBar 
+      <SearchBar
         placeHolder='Buscar'
-        onQuery={ handleSearch }
-        />
-       
-        <PreviousSearches 
+        onQuery={handleSearch}
+      />
+
+      <PreviousSearches
         searches={previousTerms}
         onLabelClicked={handleTermClicked}
-        />
+      />
 
-        <GifsList gifs={mockGifs}/>
+      <GifsList gifs={gifs} />
     </>
   )
 }

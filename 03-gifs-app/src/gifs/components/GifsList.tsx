@@ -1,4 +1,3 @@
-import React from 'react'
 import type { Gif } from '../../mock-data/gifs.mock'
 
 interface Props{
